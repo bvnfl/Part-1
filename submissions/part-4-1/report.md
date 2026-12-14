@@ -2,7 +2,7 @@
 
 Repository: <https://github.com/bvnfl/Part-1>
 
-Submission commit: **Add the reviewed commit URL after final verification.**
+Submission commit: <https://github.com/bvnfl/Part-1/commit/58ab38cac96ffad471f242bf985a2adc8b2b8028>
 
 Video (30-60 seconds): **Add the instructor-accessible video URL before Canvas submission.**
 
