@@ -1,7 +1,7 @@
 import csv
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -46,6 +46,31 @@ class TravelRepository:
                     trip_id TEXT NOT NULL REFERENCES trips(trip_id), booked_on TEXT NOT NULL,
                     status TEXT NOT NULL CHECK (status IN ('confirmed', 'cancelled'))
                 );
+                CREATE TABLE IF NOT EXISTS saved_hotels (
+                    hotel_id TEXT PRIMARY KEY,
+                    name TEXT,
+                    address TEXT,
+                    city TEXT,
+                    state TEXT,
+                    postcode TEXT,
+                    latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+                    longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180)
+                );
+                CREATE TABLE IF NOT EXISTS saved_hotel_locations (
+                    hotel_id TEXT NOT NULL REFERENCES saved_hotels(hotel_id) ON DELETE CASCADE,
+                    searched_postcode TEXT NOT NULL,
+                    locality TEXT,
+                    search_latitude REAL NOT NULL CHECK (search_latitude BETWEEN -90 AND 90),
+                    search_longitude REAL NOT NULL CHECK (search_longitude BETWEEN -180 AND 180),
+                    PRIMARY KEY (hotel_id, searched_postcode)
+                );
+                CREATE TABLE IF NOT EXISTS demo_hotel_nights (
+                    hotel_id TEXT NOT NULL REFERENCES saved_hotels(hotel_id) ON DELETE CASCADE,
+                    stay_date TEXT NOT NULL CHECK (stay_date GLOB '????-??-??'),
+                    nightly_rate_cents INTEGER NOT NULL DEFAULT 10000 CHECK (nightly_rate_cents >= 0),
+                    rooms_available INTEGER NOT NULL DEFAULT 20 CHECK (rooms_available >= 0),
+                    PRIMARY KEY (hotel_id, stay_date)
+                );
             """)
             for table, filename, columns in (
                 ("hotels", "hotels.csv", "hotel_id, hotel_name, city, state, nightly_rate_usd"),
@@ -58,6 +83,96 @@ class TravelRepository:
                     keys = columns.replace(" ", "").split(",")
                     placeholders = ", ".join(f":{key}" for key in keys)
                     connection.executemany(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", rows)
+
+    def save_public_hotel(self, hotel: dict[str, Any], location: dict[str, Any]) -> dict[str, Any]:
+        """Save one provider hotel, its ZIP context, and five fictional demo nights."""
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO saved_hotels
+                    (hotel_id, name, address, city, state, postcode, latitude, longitude)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    hotel["place_id"], hotel.get("name"), hotel.get("address"),
+                    hotel.get("city"), hotel.get("state"), hotel.get("postcode"),
+                    hotel["latitude"], hotel["longitude"],
+                ),
+            )
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO saved_hotel_locations
+                    (hotel_id, searched_postcode, locality, search_latitude, search_longitude)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    hotel["place_id"], location["postcode"], location.get("locality"),
+                    location["latitude"], location["longitude"],
+                ),
+            )
+            start = date(2026, 10, 10)
+            connection.executemany(
+                "INSERT OR IGNORE INTO demo_hotel_nights (hotel_id, stay_date) VALUES (?, ?)",
+                [(hotel["place_id"], (start + timedelta(days=offset)).isoformat()) for offset in range(5)],
+            )
+        return self.get_saved_hotel(hotel["place_id"])
+
+    def get_saved_hotel(self, hotel_id: str) -> dict[str, Any]:
+        with self._connect() as connection:
+            hotel_row = connection.execute(
+                "SELECT hotel_id AS place_id, name, address, city, state, postcode, latitude, longitude FROM saved_hotels WHERE hotel_id = ?",
+                (hotel_id,),
+            ).fetchone()
+            if hotel_row is None:
+                raise LookupError("Saved hotel not found")
+            nights = connection.execute(
+                "SELECT stay_date, nightly_rate_cents, rooms_available FROM demo_hotel_nights WHERE hotel_id = ? ORDER BY stay_date",
+                (hotel_id,),
+            ).fetchall()
+        return {**dict(hotel_row), "demo_nights": [dict(row) for row in nights]}
+
+    def list_saved_hotel_ids(self) -> list[str]:
+        with self._connect() as connection:
+            return [row[0] for row in connection.execute("SELECT hotel_id FROM saved_hotels ORDER BY hotel_id")]
+
+    def find_saved_hotels(self, postcode: str) -> dict[str, Any]:
+        with self._connect() as connection:
+            location_row = connection.execute(
+                """
+                SELECT searched_postcode AS postcode, 'us' AS country_code,
+                       search_latitude AS latitude, search_longitude AS longitude, locality
+                FROM saved_hotel_locations WHERE searched_postcode = ?
+                ORDER BY hotel_id LIMIT 1
+                """,
+                (postcode,),
+            ).fetchone()
+            hotel_rows = connection.execute(
+                """
+                SELECT h.hotel_id AS place_id, h.name, h.address, h.city, h.state,
+                       h.postcode, h.latitude, h.longitude
+                FROM saved_hotels h
+                JOIN saved_hotel_locations l ON l.hotel_id = h.hotel_id
+                WHERE l.searched_postcode = ? ORDER BY h.name, h.hotel_id
+                """,
+                (postcode,),
+            ).fetchall()
+            hotels = []
+            for hotel_row in hotel_rows:
+                nights = connection.execute(
+                    "SELECT stay_date, nightly_rate_cents, rooms_available FROM demo_hotel_nights WHERE hotel_id = ? ORDER BY stay_date",
+                    (hotel_row["place_id"],),
+                ).fetchall()
+                hotels.append({**dict(hotel_row), "demo_nights": [dict(row) for row in nights]})
+        return {
+            "location": dict(location_row) if location_row else None,
+            "radius_meters": 5000,
+            "result_limit": 20,
+            "hotels": hotels,
+        }
+
+    def delete_saved_hotel(self, hotel_id: str) -> bool:
+        with self._connect() as connection:
+            return connection.execute("DELETE FROM saved_hotels WHERE hotel_id = ?", (hotel_id,)).rowcount > 0
 
     def search_stays(self, query: str) -> list[dict[str, Any]]:
         term = f"%{query.strip().casefold()}%"

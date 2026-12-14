@@ -22,3 +22,26 @@ These rules apply to the entire repository.
 
 - Run the relevant backend and frontend checks before handing off changes.
 - Report checks that could not be run and explain why.
+
+## MVC responsibilities
+
+- Model: Pydantic response models define the public API contract, and repository modules own stored course data.
+- View: Vue renders forms, state feedback, the hotel list, and the Leaflet map; it never receives the Geoapify key.
+- Controller: FastAPI validates request parameters, coordinates Geoapify calls, normalizes provider data, and maps provider failures to honest HTTP responses.
+
+## Assignment 3 mental-health prototype
+
+- Treat the application as a coursework skills prototype, never therapy, diagnosis, clinical monitoring, or a crisis detector.
+- Preserve the paced-breathing sequence exactly: four-second inhale, six-second exhale, seven cycles, with no planned model delay in the exercise.
+- Keep crisis-support information, pause, stop, and exit under application control. They must not depend on a language-model or classifier result.
+- The model may contribute only after saved session state and must have deterministic fallback copy.
+- Minimize required disclosure and input. Do not add distress scoring, free-text collection, microphone/camera use, or automatic routing without revisiting the Part 3.1 design.
+- Store mental-health session data in focused repository modules and explicit Pydantic contracts; do not mix it into travel tables.
+- Use only fictional scenarios for tests and demonstrations. Do not test with a real person in distress.
+
+## Verification loop
+
+1. Check existing behavior and configuration before changing code or dependencies.
+2. Make the smallest complete change while preserving working local-search and reservation behavior.
+3. Verify with mocked backend tests, frontend build and lint, then a labeled live browser check.
+4. Record expected versus observed behavior and remaining limitations in the submission report.

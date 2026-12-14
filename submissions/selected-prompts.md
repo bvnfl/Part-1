@@ -31,3 +31,19 @@ The official `hotels.csv`, `trips.csv`, `users.csv`, and `bookings.csv` files we
 > These are the needed files, put them into report md and push to GitHub.
 
 These requests added the Boston and Miami search screenshots plus the initial, created, edited, and deleted booking-history screenshots to the repository and reports.
+
+## Assignment 2 Part 1 extension
+
+> do all of assignment 2 part 1 for me to submit
+
+This request led to an audit of the attached assignment brief and the existing project, followed by implementation of exact U.S. ZIP verification, Geoapify Places search within 5 km, a typed discovery API, a synchronized Leaflet list/map interface, distinct loading/error/empty states, backend tests, research notes, an early mockup, and the revised Part 1 submission report.
+
+The first production build exposed a missing Leaflet dependency because the initial restricted installation had not completed. After the exact dependency installation was approved and completed, the Vite server was restarted and the backend test suite, frontend build, linters, live provider request, and rendered map were checked again.
+
+## Assignment 3.1 research and design
+
+> do assignment 3.1 first and we can continue after
+
+This request was accompanied by the Assignment 3 overview PDF. The work was deliberately limited to the Research and Design milestone: a 70-second paced-breathing proposal, experience flow, research-to-design traceability, model boundary, proposed SQLite records and API contracts, personalization/control tradeoffs, failure behavior, open questions, submission report, and AI-use disclosure. No working mental-health application or clinical effectiveness is claimed.
+
+The first PDF extraction attempt used a system `pdftotext` command that was not available. The approach was revised to the bundled Python `pdfplumber` runtime, followed by Poppler rendering and visual review of the pages containing the milestone and submission requirements. This failed/revised approach is retained because it changed the evidence-gathering method without changing the assignment interpretation.

@@ -4,6 +4,9 @@ backend/.venv/
 .pytest_cache/
 frontend/node_modules/
 frontend/dist/
+.testdeps/
+.presentation-build/
+tmp/
 .env
 .env.*
 !.env.example

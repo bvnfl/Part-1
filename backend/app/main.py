@@ -5,8 +5,20 @@ from typing import AsyncIterator
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from .models import BookingCreate, BookingRead, BookingUpdate, HotelStay, UserRead
+from .models import (
+    BookingCreate, BookingRead, BookingUpdate, HotelDiscovery, HotelStay,
+    SavedHotel, SavedHotelCreate, SavedHotelDiscovery, SavedHotelIds, UserRead, ZipLocation,
+)
 from .repository import TravelRepository
+from .config import geoapify_key_status, get_openai_api_key, get_openai_model
+from .geoapify import MissingConfigurationError, ProviderRequestError, UnresolvedZipError, discover_hotels, lookup_zip
+from .mental_models import (
+    ChatMessageCreate, ChatMessageRead, ChatReply, ConversationRead, PersonalizationSummary, ReflectionRead, ReflectionRequest,
+    SkillPlan, SkillSessionCreated, SkillSessionRead, SkillSessionStart, SkillSessionUpdate,
+    SupportInfo, UserProfileRead, UserProfileUpdate,
+)
+from .mental_repository import MentalHealthRepository
+from .reflection import ReflectionService
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 DB_PATH = DATA_DIR / "travel.db"
@@ -16,6 +28,9 @@ DB_PATH = DATA_DIR / "travel.db"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.repository = TravelRepository(DATA_DIR, DB_PATH)
     app.state.repository.initialize()
+    app.state.mental_repository = MentalHealthRepository(DB_PATH)
+    app.state.mental_repository.initialize()
+    app.state.reflection_service = ReflectionService(get_openai_api_key(), get_openai_model())
     yield
 
 
@@ -33,6 +48,42 @@ def get_repository() -> TravelRepository:
     return app.state.repository
 
 
+def get_mental_repository() -> MentalHealthRepository:
+    return app.state.mental_repository
+
+
+def get_reflection_service() -> ReflectionService:
+    return app.state.reflection_service
+
+
+def breathing_plan() -> dict[str, object]:
+    return {
+        "skill": "paced_breathing",
+        "cycles": 7,
+        "planned_active_seconds": 70,
+        "phases": [{"name": "inhale", "seconds": 4}, {"name": "exhale", "seconds": 6}],
+    }
+
+
+SUPPORT_INFO = {
+    "title": "Crisis support",
+    "immediate_danger": "If there is immediate danger, contact local emergency services now.",
+    "scope": "This coursework prototype is not monitored and cannot provide emergency help. The resources below are for the United States.",
+    "resources": [
+        {
+            "label": "Call or text 988",
+            "detail": "Connect with the 988 Suicide & Crisis Lifeline in the United States.",
+            "href": "tel:988",
+        },
+        {
+            "label": "988 Lifeline chat",
+            "detail": "Open the official 988 Lifeline website for chat and information.",
+            "href": "https://988lifeline.org/",
+        },
+    ],
+}
+
+
 @app.get("/")
 def root() -> dict[str, str]:
     return {"message": "Welcome to the RoamReady API"}
@@ -41,6 +92,228 @@ def root() -> dict[str, str]:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/health")
+def api_health() -> dict[str, str]:
+    return {"status": "ok", "geoapify": geoapify_key_status()}
+
+
+@app.get("/api/support", response_model=SupportInfo)
+def support_info() -> dict[str, object]:
+    return SUPPORT_INFO
+
+
+@app.get("/api/skills/paced-breathing", response_model=SkillPlan)
+def paced_breathing_plan() -> dict[str, object]:
+    return breathing_plan()
+
+
+@app.post("/api/skills/paced-breathing/sessions", response_model=SkillSessionCreated, status_code=status.HTTP_201_CREATED)
+def start_skill_session(
+    payload: SkillSessionStart,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    del payload
+    return {"session": repository.create_session(), "plan": breathing_plan()}
+
+
+@app.patch("/api/skill-sessions/{session_id}", response_model=SkillSessionRead)
+def update_skill_session(
+    session_id: str,
+    payload: SkillSessionUpdate,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    if payload.status == "completed" and payload.completed_cycles != 7:
+        raise HTTPException(status_code=400, detail="A completed session must contain all seven cycles")
+    try:
+        return repository.finish_session(
+            session_id, payload.status, payload.active_seconds, payload.completed_cycles, payload.feedback
+        )
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/api/skill-sessions", response_model=list[SkillSessionRead])
+def list_skill_sessions(
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> list[dict[str, object]]:
+    return repository.list_sessions()
+
+
+@app.delete("/api/skill-sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_skill_session(
+    session_id: str,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> Response:
+    if not repository.delete_session(session_id):
+        raise HTTPException(status_code=404, detail="Skill session not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/api/skill-sessions/{session_id}/reflection", response_model=ReflectionRead)
+def create_reflection(
+    session_id: str,
+    payload: ReflectionRequest,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+    service: ReflectionService = Depends(get_reflection_service),
+) -> dict[str, str]:
+    try:
+        session = repository.get_session(session_id)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    if session["status"] == "active":
+        raise HTTPException(status_code=409, detail="Finish or stop the session before requesting a reflection")
+    context = repository.personalization()
+    context["profile"] = repository.get_profile()
+    result = service.create(payload.feedback, context)
+    conversation_id = repository.save_reflection(session_id, payload.feedback, result.text, result.source)
+    return {"reflection": result.text, "source": result.source, "conversation_id": conversation_id}
+
+
+@app.get("/api/conversations/{conversation_id}", response_model=ConversationRead)
+def get_conversation(
+    conversation_id: str,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    try:
+        return repository.get_conversation(conversation_id)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/api/personalization", response_model=PersonalizationSummary)
+def personalization(
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    return repository.personalization()
+
+
+@app.get("/api/profile", response_model=UserProfileRead)
+def get_user_profile(
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    return repository.get_profile()
+
+
+@app.patch("/api/profile", response_model=UserProfileRead)
+def update_user_profile(
+    payload: UserProfileUpdate,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    display_name = payload.display_name or str(repository.get_profile()["display_name"])
+    return repository.update_profile(display_name, payload.current_state, payload.prefers_reduced_motion)
+
+
+@app.get("/api/chat/messages", response_model=list[ChatMessageRead])
+def list_chat_messages(
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> list[dict[str, object]]:
+    return repository.list_chat_messages()
+
+
+@app.post("/api/chat/messages", response_model=ChatReply)
+def create_chat_message(
+    payload: ChatMessageCreate,
+    repository: MentalHealthRepository = Depends(get_mental_repository),
+) -> dict[str, object]:
+    message = payload.content.strip()
+    lowered = message.lower()
+    profile = repository.get_profile()
+    history = repository.personalization()
+    crisis_terms = ("suicide", "kill myself", "hurt myself", "self harm", "immediate danger")
+    should_open_support = any(term in lowered for term in crisis_terms)
+    if should_open_support:
+        reply = (
+            "I’m not able to provide crisis counseling or monitor your safety. Please use the Crisis support button "
+            "for immediate options, or contact local emergency services if there is immediate danger."
+        )
+    elif any(term in lowered for term in ("breathe", "breathing", "activity", "exercise")):
+        reply = (
+            f"{profile['display_name']}, paced breathing is available in Activities. It uses a 4-second inhale and "
+            "6-second exhale for about 70 seconds. You can pause or stop at any time."
+        )
+    elif any(term in lowered for term in ("history", "progress", "before")):
+        reply = (
+            f"Your local history shows {history['completed_sessions']} completed and {history['stopped_sessions']} "
+            "stopped sessions. That record describes use of the prototype—not mental-health improvement."
+        )
+    else:
+        state_note = {
+            "ready": "You marked yourself ready to practice.",
+            "low_stimulation": "You asked to keep things simple.",
+            "review_only": "You chose to review rather than start automatically.",
+        }[str(profile["current_state"])]
+        reply = (
+            f"Thanks for sharing, {profile['display_name']}. {state_note} I can help you find an activity, review "
+            "saved history, or change a check-in. I’m a coursework prototype, not a therapist, and I don’t diagnose."
+        )
+    saved_reply = repository.save_chat_exchange(message, reply)
+    return {"reply": saved_reply, "should_open_support": should_open_support}
+
+
+def resolve_zip_location(postcode: str) -> dict[str, object]:
+    try:
+        return lookup_zip(postcode)
+    except MissingConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except UnresolvedZipError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ProviderRequestError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+@app.get("/api/demo/zip-location", response_model=ZipLocation)
+def demo_zip_location() -> dict[str, object]:
+    return resolve_zip_location("16802")
+
+
+@app.get("/api/zip-location", response_model=ZipLocation)
+def zip_location(postcode: str = Query(pattern=r"^\d{5}$")) -> dict[str, object]:
+    return resolve_zip_location(postcode)
+
+
+@app.get("/api/hotels/discover", response_model=HotelDiscovery)
+def hotel_discovery(postcode: str = Query(pattern=r"^\d{5}$")) -> dict[str, object]:
+    try:
+        return discover_hotels(postcode)
+    except MissingConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except UnresolvedZipError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ProviderRequestError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
+@app.get("/api/local-hotels", response_model=SavedHotelDiscovery)
+def local_hotel_discovery(
+    postcode: str = Query(pattern=r"^\d{5}$"),
+    repository: TravelRepository = Depends(get_repository),
+) -> dict[str, object]:
+    return repository.find_saved_hotels(postcode)
+
+
+@app.get("/api/local-hotels/saved-ids", response_model=SavedHotelIds)
+def saved_hotel_ids(repository: TravelRepository = Depends(get_repository)) -> dict[str, list[str]]:
+    return {"hotel_ids": repository.list_saved_hotel_ids()}
+
+
+@app.post("/api/local-hotels", response_model=SavedHotel, status_code=status.HTTP_201_CREATED)
+def save_local_hotel(
+    payload: SavedHotelCreate,
+    repository: TravelRepository = Depends(get_repository),
+) -> dict[str, object]:
+    return repository.save_public_hotel(payload.hotel.model_dump(), payload.location.model_dump())
+
+
+@app.delete("/api/local-hotels/{hotel_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_local_hotel(
+    hotel_id: str,
+    repository: TravelRepository = Depends(get_repository),
+) -> Response:
+    if not repository.delete_saved_hotel(hotel_id):
+        raise HTTPException(status_code=404, detail="Saved hotel not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/api/hotels/search", response_model=list[HotelStay])

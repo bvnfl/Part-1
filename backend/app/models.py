@@ -5,6 +5,66 @@ from typing import Literal
 from pydantic import BaseModel
 
 
+class ZipLocation(BaseModel):
+    postcode: str
+    country_code: str
+    latitude: float
+    longitude: float
+    locality: str | None = None
+
+
+class PublicHotel(BaseModel):
+    place_id: str
+    name: str
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    postcode: str | None = None
+    latitude: float
+    longitude: float
+
+
+class HotelDiscovery(BaseModel):
+    location: ZipLocation
+    radius_meters: int
+    result_limit: int
+    hotels: list[PublicHotel]
+
+
+class DemoHotelNight(BaseModel):
+    stay_date: date
+    nightly_rate_cents: int
+    rooms_available: int
+
+
+class SavedHotel(BaseModel):
+    place_id: str
+    name: str | None = None
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    postcode: str | None = None
+    latitude: float
+    longitude: float
+    demo_nights: list[DemoHotelNight]
+
+
+class SavedHotelDiscovery(BaseModel):
+    location: ZipLocation | None = None
+    radius_meters: int = 5000
+    result_limit: int = 20
+    hotels: list[SavedHotel]
+
+
+class SavedHotelCreate(BaseModel):
+    hotel: PublicHotel
+    location: ZipLocation
+
+
+class SavedHotelIds(BaseModel):
+    hotel_ids: list[str]
+
+
 class HotelStay(BaseModel):
     hotel_id: str
     hotel_name: str

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Steady paced-breathing experience flow</title>
+  <desc id="desc">A user-controlled flow from landing through permission, a 70-second breathing exercise, optional feedback and reflection, and history. Crisis support and exit remain available throughout.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#49675f"/></marker>
+    <style>.bg{fill:#f5f3ee}.card{fill:#fff;stroke:#49675f;stroke-width:2}.safe{fill:#e4eee9;stroke:#2f6556;stroke-width:2}.model{fill:#f3ebe1;stroke:#8a6847;stroke-width:2}.t{font:600 21px system-ui,sans-serif;fill:#18322c}.s{font:16px system-ui,sans-serif;fill:#3f514c}.a{fill:none;stroke:#49675f;stroke-width:3;marker-end:url(#arrow)}.dash{stroke-dasharray:8 7}.label{font:600 15px system-ui,sans-serif;fill:#49675f}</style>
+  </defs>
+  <rect class="bg" width="1200" height="760" rx="28"/>
+  <text x="60" y="60" class="t" style="font-size:30px">Steady: main experience and control boundaries</text>
+  <rect class="card" x="60" y="110" width="240" height="115" rx="18"/><text x="85" y="150" class="t">1. Landing</text><text x="85" y="180" class="s">Start · History · Finish</text><text x="85" y="204" class="s">Prototype boundary shown</text>
+  <rect class="card" x="365" y="110" width="250" height="115" rx="18"/><text x="390" y="150" class="t">2. Permission</text><text x="390" y="180" class="s">4 in / 6 out · 70 sec</text><text x="390" y="204" class="s">Begin or leave freely</text>
+  <rect class="card" x="680" y="95" width="270" height="145" rx="18"/><text x="705" y="137" class="t">3. Exercise</text><text x="705" y="167" class="s">One cue at a time</text><text x="705" y="191" class="s">7 × (4 sec + 6 sec)</text><text x="705" y="215" class="s">Pause · Stop</text>
+  <path class="a" d="M300 167 H357"/><path class="a" d="M615 167 H672"/>
+  <rect class="card" x="680" y="315" width="270" height="120" rx="18"/><text x="705" y="355" class="t">Pause / stop</text><text x="705" y="385" class="s">Resume or finish now</text><text x="705" y="409" class="s">No penalty; honest status</text>
+  <path class="a" d="M815 240 V307"/><path class="a" d="M680 375 C625 375 625 220 672 205"/>
+  <rect class="card" x="365" y="500" width="250" height="125" rx="18"/><text x="390" y="540" class="t">4. Optional feedback</text><text x="390" y="570" class="s">Three choices or skip</text><text x="390" y="594" class="s">Session saved first</text>
+  <rect class="model" x="680" y="500" width="270" height="125" rx="18"/><text x="705" y="540" class="t">5. Optional reflection</text><text x="705" y="570" class="s">Constrained model call</text><text x="705" y="594" class="s">Fallback on any failure</text>
+  <path class="a" d="M815 435 C815 470 615 470 615 492"/><path class="a" d="M680 220 C650 450 600 450 575 492"/><path class="a" d="M615 562 H672"/>
+  <rect class="card" x="995" y="500" width="160" height="125" rx="18"/><text x="1018" y="540" class="t">Next choice</text><text x="1018" y="570" class="s">Repeat</text><text x="1018" y="594" class="s">History · Finish</text><path class="a" d="M950 562 H987"/>
+  <path class="a dash" d="M1075 500 C1075 270 250 280 180 233"/><text x="850" y="285" class="label">User chooses repeat</text>
+  <rect class="safe" x="60" y="675" width="1095" height="55" rx="16"/><text x="85" y="710" class="t">Always available: Crisis support · Stop / exit · application-controlled fallback</text>
+  <path class="a dash" d="M180 225 V667"/><path class="a dash" d="M490 225 V667"/><path class="a dash" d="M815 625 V667"/><path class="a dash" d="M1075 625 V667"/>
+</svg>
+
