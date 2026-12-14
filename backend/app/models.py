@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -107,3 +107,16 @@ class BookingRead(BaseModel):
     check_out: date
     booked_on: date
     status: str
+
+
+class HotelQuestion(BaseModel):
+    question: str
+
+
+class HotelRagReply(BaseModel):
+    question: str
+    proposed_sql: str
+    executed_sql: str
+    records: list[dict[str, Any]]
+    answer: str
+    source: Literal["live", "mocked", "fallback"]

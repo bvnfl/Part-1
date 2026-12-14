@@ -76,6 +76,8 @@ The project database is `backend/data/travel.db`. Startup applies an additive mi
 
 ZIP discovery is local-first: `GET /api/local-hotels?postcode=#####` runs before the frozen Part 1 `GET /api/hotels/discover` request. A successful local response with saved hotels is displayed without a provider hotel lookup. The frontend clearly labels `Saved locally` versus `API results`, and all nightly rates and room counts are labeled simulated classroom data.
 
+Assignment 2.2 adds `POST /api/hotels/ask`. The backend asks the configured OpenAI model for one schema-bounded SQLite `SELECT`, rejects mutating or out-of-schema SQL, executes at most 25 local rows, and sends those records plus the original question back for a grounded answer. The Hotels screen displays the question, proposed SQL, validated SQL, retrieved records, answer, and whether the result was live, mocked, or fallback. Without `OPENAI_API_KEY`, the same retrieval path uses clearly labeled deterministic mock SQL and answer copy.
+
 Saving uses `POST /api/local-hotels`; removal uses `DELETE /api/local-hotels/{hotel_id}`. Repeated saves use insert-if-absent behavior, so they do not duplicate rows or overwrite manually edited demo values. Removal cascades through the saved ZIP association and demo-night rows without affecting the Assignment 1 tables.
 
 ## Verify

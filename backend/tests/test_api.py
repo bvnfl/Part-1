@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.repository import TravelRepository
+from app.hotel_rag import HotelRagService, UnsafeQueryError, validate_read_only_sql
 
 
 def test_search_and_booking_crud(tmp_path: Path) -> None:
@@ -104,3 +105,22 @@ def test_saved_hotel_endpoints(tmp_path: Path) -> None:
         assert local["hotels"][0]["demo_nights"][0]["nightly_rate_cents"] == 10000
         assert client.delete("/api/local-hotels/provider-hotel-001").status_code == 204
         assert client.delete("/api/local-hotels/provider-hotel-001").status_code == 404
+
+
+def test_hotel_rag_complete_trace_and_read_only_guard(tmp_path: Path) -> None:
+    repository = TravelRepository(Path(__file__).parents[1] / "data", tmp_path / "rag.db")
+    repository.initialize()
+    repository.save_public_hotel(sample_hotel(), sample_location())
+    trace = HotelRagService(repository.db_path, None, "gpt-4o-mini").ask(
+        "What is the cheapest available saved hotel?"
+    )
+    assert trace["source"] == "mocked"
+    assert trace["executed_sql"].lower().startswith("select ")
+    assert trace["records"][0]["name"] == "Classroom Hotel"
+    assert "simulated classroom data" in trace["answer"]
+    try:
+        validate_read_only_sql("DELETE FROM saved_hotels")
+    except UnsafeQueryError:
+        pass
+    else:
+        raise AssertionError("Mutating SQL must be rejected")

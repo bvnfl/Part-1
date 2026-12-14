@@ -10,8 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .models import (
     BookingCreate, BookingRead, BookingUpdate, HotelDiscovery, HotelStay,
-    SavedHotel, SavedHotelCreate, SavedHotelDiscovery, SavedHotelIds, UserRead, ZipLocation,
+    HotelQuestion, HotelRagReply, SavedHotel, SavedHotelCreate, SavedHotelDiscovery, SavedHotelIds, UserRead, ZipLocation,
 )
+from .hotel_rag import HotelRagService, UnsafeQueryError
 from .repository import TravelRepository
 from .config import geoapify_key_status, get_openai_api_key, get_openai_model
 from .geoapify import MissingConfigurationError, ProviderRequestError, UnresolvedZipError, discover_hotels, lookup_zip
@@ -402,6 +403,17 @@ def local_hotel_discovery(
     repository: TravelRepository = Depends(get_repository),
 ) -> dict[str, object]:
     return repository.find_saved_hotels(postcode)
+
+
+@app.post("/api/hotels/ask", response_model=HotelRagReply)
+def ask_saved_hotels(payload: HotelQuestion, repository: TravelRepository = Depends(get_repository)) -> dict[str, object]:
+    question = payload.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="A hotel question is required")
+    try:
+        return HotelRagService(repository.db_path, get_openai_api_key(), get_openai_model()).ask(question)
+    except UnsafeQueryError as error:
+        raise HTTPException(status_code=422, detail=f"The proposed SQL was rejected: {error}") from error
 
 
 @app.get("/api/local-hotels/saved-ids", response_model=SavedHotelIds)

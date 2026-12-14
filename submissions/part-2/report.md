@@ -1,40 +1,53 @@
-# RoamReady - Part 2
+# RoamReady - Assignment 2.2 Part 2
 
-## Everything in Part 1
+Repository: <https://github.com/bvnfl/Part-1>
 
-GitHub repository: <https://github.com/bvnfl/Part-1>
+Submission branch: `codex/assignment4-complete`
 
-Exact Part 1 commit: [`72bab0d00e6180301610d2802d20f8ab1fbf0a1a`](https://github.com/bvnfl/Part-1/commit/72bab0d00e6180301610d2802d20f8ab1fbf0a1a)
+Demo video: **Add an instructor-accessible recorded demonstration URL before Canvas submission.**
 
-Exact Part 2 commit: [`b978be2a000c674299e1eb51a11e715c97f1ca24`](https://github.com/bvnfl/Part-1/commit/b978be2a000c674299e1eb51a11e715c97f1ca24)
+## Implemented sub-problem
 
-RoamReady retains the Part 1 hotel search flow: Vue sends a hotel-name query to FastAPI, and the Python repository reads `hotels.csv` and `trips.csv`, joins the records through `hotel_id`, and returns matching stays. Results appear in a readable table, and searches with no matches display a clear empty state.
+Part 1 hotel discovery remains available through the existing typed FastAPI endpoints and SQLite-backed repository. Part 2 adds local hotel storage with clearly labeled simulated nightly rates and room availability, plus the revised October 1 business-intelligence endpoint and interface.
 
-Part 2 adds persistent reservation management. On first run, the backend creates a SQLite database and seeds all four official CSV files. The Vue interface displays booking history and allows a demo traveler to create a booking, change its traveler or status, and delete it. FastAPI provides typed endpoints for every CRUD action. The repository uses SQL for all booking reads and writes and assigns sequential text IDs such as `B007` to new records. Booking history joins the persistent hotel, trip, traveler, and booking tables.
+The Hotels screen implements the complete required flow:
 
-The source files and interface were manually reviewed. The frontend production build, Oxlint, and ESLint passed. Python compilation and a direct repository smoke check passed for a successful hotel search, a no-result search, and the complete create, update, and delete booking flow. A FastAPI integration test is included in `backend/tests/test_api.py`; it should be run with `pytest` after installing `backend/requirements.txt` in the final submission environment.
+1. The user asks a question about saved hotels.
+2. The configured OpenAI model receives the restricted hotel schema and proposes one SQLite `SELECT` query.
+3. The backend normalizes the proposal, rejects non-`SELECT`, multi-statement, comment-bearing, mutating, PRAGMA, attachment, and out-of-schema SQL, then applies a 25-row limit.
+4. SQLite executes the checked read-only query over `saved_hotels` and `demo_hotel_nights`.
+5. The original question and retrieved records are sent to the model for a grounded answer.
+6. The Vue interface displays the answer and the complete trace: question, proposed SQL, executed SQL, and retrieved records.
 
-| Action | Expected result | Observed result | Evidence |
-| --- | --- | --- | --- |
-| Search for `Boston` | Trips `T001`, `T002`, `T009`, and `T010` appear. | Four options appeared with the expected trip IDs, hotels, dates, nightly rates, and stay prices. | [Boston search results](../part-1/screenshots/boston-search-results.png) |
-| Search for `Miami` | A clear "No stays found" message appears. | Zero options appeared with a clear "No stays found" message. | [Miami no-results state](../part-1/screenshots/miami-no-results.png) |
-| View the seeded booking history | Six supplied reservations appear with IDs `B001` through `B006`. | Six reservations appeared with the expected traveler, status, trip, and date information. | [Initial booking history](screenshots/initial-booking-history.png) |
-| Create a booking | The new reservation appears in booking history with a unique ID. | A seventh confirmed reservation appeared as `B007` for Demo Traveler 1. | [Created booking B007](screenshots/booking-created-b007.png) |
-| Refresh the page and read the database again | The newly created booking remains available. | The API persistence test passed and the created record remained available for the next update action. | [Persisted B007 record](screenshots/booking-created-b007.png) |
-| Edit the booking | The changed traveler and status remain available. | Booking `B007` remained in history and its status changed from confirmed to cancelled. | [Edited and cancelled B007](screenshots/booking-edited-cancelled-b007.png) |
-| Delete the booking | The reservation disappears from history. | Booking `B007` disappeared and the history count returned from seven to six. | [History after deleting B007](screenshots/booking-deleted.png) |
+Credentials and model requests remain on the backend. The interface labels nightly rates and availability as simulated classroom data. When `OPENAI_API_KEY` is absent or the provider fails, the application preserves the database retrieval workflow using labeled deterministic mock/fallback output rather than presenting it as a live model result.
 
-Project documentation is available in the repository:
+## API contract
 
-- [README setup and run instructions](../../README.md)
-- [Project-specific agent instructions](../../AGENTS.md)
-- [Current design and handoff note](../../handoffs/current.md)
-- [Selected development prompts](../selected-prompts.md)
+`POST /api/hotels/ask`
 
-The official protected course data is installed. Browser verification, automated tests, accessible screenshot evidence, and exact commit information are included above.
+Request:
 
-## Plus, a demo video
+```json
+{"question":"What is the cheapest available saved hotel night?"}
+```
 
-Demo video: Not included.
+Response fields are `question`, `proposed_sql`, `executed_sql`, `records`, `answer`, and `source`. The `source` value is `live`, `mocked`, or `fallback` so the demonstration cannot confuse simulated and live model behavior.
 
-The video should show a user searching for a hotel, viewing a no-result search, creating a booking, refreshing to demonstrate persistence, editing the booking, and deleting it.
+## Expected versus observed verification
+
+| Check | Expected | Observed |
+| --- | --- | --- |
+| Local saved-hotel retrieval | Saved hotels and five fictional demo nights persist in SQLite. | Automated repository and endpoint tests passed; manually edited demo values remain intact across repeat saves. |
+| Grounded question | A question produces proposed SQL, checked SQL, retrieved records, and an answer based only on those records. | The known-data test retrieved `Classroom Hotel` and the answer cited its date, rate, and availability. |
+| SQL safety | Mutating or unrelated SQL cannot execute. | `DELETE FROM saved_hotels` was rejected by the validator; only the two documented hotel tables are allowed. |
+| Missing model key | The UI must not imply a live model call. | The response and interface displayed `mocked answer`; retrieval still used SQLite and disclosed simulated data. |
+| Frontend production check | Vue compiles and lint passes. | Vite production build, Oxlint, and ESLint passed. |
+| Regression check | Existing travel, mental-health prototype, and simulated-market behavior remain tested. | The complete backend test suite and GitHub Actions workflow passed after implementation. |
+
+## AI disclosure
+
+AI-assisted development was used to interpret the revised prompt, implement the bounded RAG workflow, create tests, and revise this report. The submitted application itself uses OpenAI only when the user supplies `OPENAI_API_KEY`; no credential is committed. The final verification in this environment used the explicitly labeled mocked path because no API key was configured.
+
+## Remaining submission limitation
+
+The implementation, report, tests, and repository are complete. Canvas still requires an instructor-accessible recorded demonstration showing the question, proposed SQL, retrieved records, displayed answer, and expected-versus-observed verification. A genuinely live LLM demonstration additionally requires the student's own configured provider credential.
