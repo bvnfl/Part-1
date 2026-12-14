@@ -4,6 +4,8 @@ Repository: <https://github.com/bvnfl/Part-1>
 
 Submission branch: `codex/assignment4-complete`
 
+Verified implementation commit: <https://github.com/bvnfl/Part-1/commit/5b955c9f50917bae17776810363579389e3692b5>
+
 Demo video: **Add an instructor-accessible recorded demonstration URL before Canvas submission.**
 
 ## Implemented sub-problem
@@ -42,7 +44,7 @@ Response fields are `question`, `proposed_sql`, `executed_sql`, `records`, `answ
 | SQL safety | Mutating or unrelated SQL cannot execute. | `DELETE FROM saved_hotels` was rejected by the validator; only the two documented hotel tables are allowed. |
 | Missing model key | The UI must not imply a live model call. | The response and interface displayed `mocked answer`; retrieval still used SQLite and disclosed simulated data. |
 | Frontend production check | Vue compiles and lint passes. | Vite production build, Oxlint, and ESLint passed. |
-| Regression check | Existing travel, mental-health prototype, and simulated-market behavior remain tested. | The complete backend test suite and GitHub Actions workflow passed after implementation. |
+| Regression check | Existing travel, mental-health prototype, and simulated-market behavior remain tested. | All 48 backend tests passed in GitHub Actions, followed by the frontend production build and both linters. |
 
 ## AI disclosure
 
