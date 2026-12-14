@@ -62,7 +62,7 @@ The full 70-second visual pacing sequence has not been evaluated with assistive 
 5. Explain `ReflectionService.create`: strict schema for live output, validation, timeout, and deterministic fallback.
 6. Demonstrate the forced-failure test and inspect the retained session record.
 
-The repository includes the final presentation deck, five-minute speaking guide, and presentation-notes PDF under `output/`. The required demo and process screencasts still need to be recorded and uploaded to an instructor-accessible location. Recordings must use only fictional scenarios and must not expose `.env` or API keys.
+The local workspace includes a final presentation deck, five-minute speaking guide, and presentation-notes PDF under the untracked `output/` directory. Copy those deliverables into the submission separately if required. The required demo and process screencasts still need to be recorded and uploaded to an instructor-accessible location. Recordings must use only fictional scenarios and must not expose `.env` or API keys.
 
 ## Verification summary
 
