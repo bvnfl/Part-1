@@ -2,7 +2,7 @@
 
 Repository: <https://github.com/bvnfl/Part-1>
 
-Submission commit: **Add the reviewed commit URL after committing this milestone.**
+Submission commit: <https://github.com/bvnfl/Part-1/commit/c2fff9cf8fc0c6e10d001787b8797055f38a7a4c>
 
 Steady was proposed as a localhost coursework prototype for seven paced-breathing cycles: inhale for four seconds and exhale for six seconds, for 70 planned active seconds. It is not therapy, diagnosis, monitoring, or emergency support, and all evaluation uses fictional scenarios.
 

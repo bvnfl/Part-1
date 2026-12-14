@@ -2,7 +2,7 @@
 
 Repository: <https://github.com/bvnfl/Part-1>
 
-Submission commit: **Add the reviewed commit URL after committing this milestone.**
+Submission commit: <https://github.com/bvnfl/Part-1/commit/c2fff9cf8fc0c6e10d001787b8797055f38a7a4c>
 
 ## What is complete
 
