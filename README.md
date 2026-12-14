@@ -93,3 +93,11 @@ Search is case-insensitive and accepts partial city or hotel names. New and edit
 ## Assignment 3 status
 
 Parts 3.2 and 3.3 are implemented. Steady provides a fixed seven-cycle 4/6 breathing flow, permission to stop, pause and early finish, persistent SQLite session/conversation history, deletable records, lightweight personalization, an optional structured model reflection with mocked/fallback modes, a persistent U.S. crisis-information route, and reduced-motion styling. Automated tests use fictional scenarios only.
+
+## Assignment 4 market workstation
+
+Open the `Market` tab for the simulated AAPL workstation. FastAPI requests Yahoo Finance one-minute candles, normalizes and upserts them into SQLite, and streams snapshots to Vue over `/ws/market`. Lightweight Charts renders candlesticks, volume, SMA 5, and SMA 12. When the newest Yahoo candle is older than five minutes, the interface labels the feed as market-closed replay rather than live.
+
+Part 4.2 adds completed-candle SMA crossovers, a simulated account, persistent fills, and a next-candle-open backtest. Part 4.3 adds a strict checked decision API, an automated simulation that requires AI/SMA agreement, grounded chat, chart-image vision, and a Realtime WebRTC path. Without `OPENAI_API_KEY`, decision/chat/vision responses are visibly mocked and audio returns an honest unavailable state; no real order can ever be placed.
+
+The schema and failure behavior are documented in [the Assignment 4 design note](docs/assignment-4-design.md). GitHub Actions runs backend tests plus the frontend build and lint on pushes and pull requests.

@@ -1,8 +1,11 @@
+import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from .models import (
@@ -19,6 +22,13 @@ from .mental_models import (
 )
 from .mental_repository import MentalHealthRepository
 from .reflection import ReflectionService
+from .market_ai import MarketAIService
+from .market_models import (
+    BacktestRead, DecisionRead, DecisionRequest, IndicatorPoint, MarketChatRead, MarketChatRequest,
+    MarketSnapshot, TradingSummary, VisionRead, VisionRequest,
+)
+from .market_repository import MarketRepository
+from .market_service import backtest, indicator_points, snapshot
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 DB_PATH = DATA_DIR / "travel.db"
@@ -31,6 +41,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.mental_repository = MentalHealthRepository(DB_PATH)
     app.state.mental_repository.initialize()
     app.state.reflection_service = ReflectionService(get_openai_api_key(), get_openai_model())
+    app.state.market_repository = MarketRepository(DB_PATH)
+    app.state.market_repository.initialize()
+    app.state.market_ai_service = MarketAIService(get_openai_api_key(), get_openai_model())
     yield
 
 
@@ -54,6 +67,23 @@ def get_mental_repository() -> MentalHealthRepository:
 
 def get_reflection_service() -> ReflectionService:
     return app.state.reflection_service
+
+
+def get_market_repository() -> MarketRepository:
+    return app.state.market_repository
+
+
+def get_market_ai_service() -> MarketAIService:
+    return app.state.market_ai_service
+
+
+def market_context(repository: MarketRepository) -> dict[str, object]:
+    candles = repository.list_candles()
+    points = indicator_points([candle for candle in candles if candle["complete"]])
+    price = float(candles[-1]["close"]) if candles else 0
+    latest = points[-1] if points else {"signal": "hold", "sma_fast": None, "sma_slow": None}
+    return {"symbol": "AAPL", "price": price, "signal": latest["signal"], "sma_fast": latest["sma_fast"],
+            "sma_slow": latest["sma_slow"], "account": repository.account(price), "recent_trades": repository.trades()[:5]}
 
 
 def breathing_plan() -> dict[str, object]:
@@ -102,6 +132,87 @@ def api_health() -> dict[str, str]:
 @app.get("/api/support", response_model=SupportInfo)
 def support_info() -> dict[str, object]:
     return SUPPORT_INFO
+
+
+@app.get("/api/market/snapshot", response_model=MarketSnapshot)
+def market_snapshot(repository: MarketRepository = Depends(get_market_repository)) -> dict[str, object]:
+    return snapshot(repository)
+
+
+@app.websocket("/ws/market")
+async def market_stream(websocket: WebSocket) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json(snapshot(get_market_repository()))
+            await asyncio.sleep(5)
+    except WebSocketDisconnect:
+        return
+
+
+@app.get("/api/market/indicators", response_model=list[IndicatorPoint])
+def market_indicators(repository: MarketRepository = Depends(get_market_repository)) -> list[dict[str, object]]:
+    return indicator_points([candle for candle in repository.list_candles() if candle["complete"]])
+
+
+@app.get("/api/market/account", response_model=TradingSummary)
+def market_account(repository: MarketRepository = Depends(get_market_repository)) -> dict[str, object]:
+    candles = repository.list_candles()
+    price = float(candles[-1]["close"]) if candles else 0
+    return {"account": repository.account(price), "trades": repository.trades()}
+
+
+@app.post("/api/market/backtest", response_model=BacktestRead)
+def market_backtest(repository: MarketRepository = Depends(get_market_repository)) -> dict[str, object]:
+    return backtest(repository.list_candles(limit=500))
+
+
+@app.post("/api/market/decision", response_model=DecisionRead)
+def market_decision(payload: DecisionRequest, repository: MarketRepository = Depends(get_market_repository),
+                    service: MarketAIService = Depends(get_market_ai_service)) -> dict[str, object]:
+    context = market_context(repository)
+    decision = service.decision(context)
+    action = decision.get("action")
+    checked = action in ("buy", "sell", "hold") and isinstance(decision.get("explanation"), str)
+    application_action = "held"
+    signal = context["signal"]
+    if payload.execute and checked and action in ("buy", "sell") and action == signal:
+        executed = repository.execute(str(action), float(context["price"]), int(datetime.now(timezone.utc).timestamp()), "checked-ai+sma")
+        application_action = "executed" if executed else "skipped: account constraint"
+    elif payload.execute and action != signal:
+        application_action = "skipped: AI and SMA did not agree"
+    return decision | {"checked": checked, "application_action": application_action,
+                       "account": repository.account(float(context["price"]))}
+
+
+@app.post("/api/market/chat", response_model=MarketChatRead)
+def market_chat(payload: MarketChatRequest, repository: MarketRepository = Depends(get_market_repository),
+                service: MarketAIService = Depends(get_market_ai_service)) -> dict[str, str]:
+    return service.chat(payload.message.strip(), market_context(repository))
+
+
+@app.post("/api/market/vision", response_model=VisionRead)
+def market_vision(payload: VisionRequest, repository: MarketRepository = Depends(get_market_repository),
+                  service: MarketAIService = Depends(get_market_ai_service)) -> dict[str, str]:
+    if not payload.image_data_url.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="A chart image data URL is required")
+    return service.vision(payload.image_data_url, market_context(repository))
+
+
+@app.post("/api/market/audio/session")
+def market_audio_session() -> dict[str, object]:
+    api_key = get_openai_api_key()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Live audio is unavailable because OPENAI_API_KEY is not configured")
+    try:
+        response = httpx.post("https://api.openai.com/v1/realtime/client_secrets",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={"session": {"type": "realtime", "model": "gpt-realtime-2.1-mini",
+                              "instructions": "Explain only the simulated market workstation. Never recommend real trades."}}, timeout=12)
+        response.raise_for_status()
+        return response.json()
+    except httpx.HTTPError as error:
+        raise HTTPException(status_code=502, detail="Live audio session could not be created") from error
 
 
 @app.get("/api/skills/paced-breathing", response_model=SkillPlan)

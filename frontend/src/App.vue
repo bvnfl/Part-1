@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import MarketWorkstation from './components/MarketWorkstation.vue'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const screen = ref('landing')
@@ -194,12 +195,13 @@ onBeforeUnmount(() => clearInterval(timer))
   <div class="app-shell" :class="{ contracted: screen === 'exercise', 'reduce-motion': profile?.prefers_reduced_motion }">
     <header class="steady-header">
       <button class="wordmark" type="button" @click="resetToLanding">Steady<span>·</span></button>
-      <nav aria-label="Main navigation"><button type="button" :class="{ active: screen === 'landing' }" @click="openSection('landing')">Home</button><button type="button" :class="{ active: screen === 'activities' }" @click="openSection('activities')">Activities</button><button type="button" :class="{ active: screen === 'history' }" @click="openSection('history')">History</button><button type="button" :class="{ active: screen === 'chat' }" @click="openSection('chat')">Chat</button><button type="button" :class="{ active: screen === 'profile' }" @click="openSection('profile')">Profile</button></nav>
+      <nav aria-label="Main navigation"><button type="button" :class="{ active: screen === 'landing' }" @click="openSection('landing')">Home</button><button type="button" :class="{ active: screen === 'market' }" @click="openSection('market')">Market</button><button type="button" :class="{ active: screen === 'activities' }" @click="openSection('activities')">Activities</button><button type="button" :class="{ active: screen === 'history' }" @click="openSection('history')">History</button><button type="button" :class="{ active: screen === 'chat' }" @click="openSection('chat')">Chat</button><button type="button" :class="{ active: screen === 'profile' }" @click="openSection('profile')">Profile</button></nav>
       <button class="support-button" type="button" @click="openSupport">Crisis support</button>
     </header>
     <main>
       <p v-if="error" class="app-error" role="alert">{{ error }}</p>
-      <section v-if="screen === 'landing'" class="landing view">
+      <MarketWorkstation v-if="screen === 'market'" />
+      <section v-else-if="screen === 'landing'" class="landing view">
         <div class="intro-copy">
           <span class="eyebrow">One skill. Your choice.</span>
           <h1>A quieter minute,<br><em>at your pace.</em></h1>

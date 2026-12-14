@@ -45,3 +45,12 @@ These rules apply to the entire repository.
 2. Make the smallest complete change while preserving working local-search and reservation behavior.
 3. Verify with mocked backend tests, frontend build and lint, then a labeled live browser check.
 4. Record expected versus observed behavior and remaining limitations in the submission report.
+
+## Assignment 4 market workstation
+
+- All orders and fills are simulated. Never add brokerage credentials or a real-order path.
+- Preserve observation identity, source time, receipt time, revision count, and candle completeness.
+- Use only completed candles for SMA decisions and fill backtests on the next candle to avoid look-ahead.
+- Label live, market-closed replay, mocked AI, fallback AI, and unavailable audio states honestly.
+- Validate model decisions before simulation; invalid or unavailable output must force `hold`.
+- Keep API keys backend-only. Browser audio uses a short-lived client secret, never the project key.
